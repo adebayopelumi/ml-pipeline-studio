@@ -128,6 +128,7 @@ def render():
     st.session_state["pipe_evaluated"] = True
 
     algo_meta = theme.algo_info(algorithm, problem_type)
+    algo_name = algo_meta["name"]  # display name, e.g. "XGBoost" rather than "auto"
     runs = len(st.session_state.get("training_history", []))
     theme.hero(
         "Results", "Results",
@@ -142,6 +143,11 @@ def render():
     compare_metrics   = st.session_state.get("compare_metrics")
     compare_algorithm = st.session_state.get("compare_algorithm")
 
+    compare_name = theme.algo_info(compare_algorithm, problem_type)["name"] if compare_algorithm else ""
+    if compare_name == algo_name:
+        # e.g. Auto (XGBoost) vs XGBoost — the comparison run always uses default parameters
+        compare_name = f"{compare_name} (defaults)"
+
     if compare_metrics:
         st.subheader("Model Comparison")
         all_metric_names = sorted(set(list(metrics.keys()) + list(compare_metrics.keys())))
@@ -149,8 +155,8 @@ def render():
         b_vals = [compare_metrics.get(m, 0) for m in all_metric_names]
 
         fig = go.Figure()
-        fig.add_trace(go.Bar(name=str(algorithm), x=all_metric_names, y=a_vals, marker_color=theme.GREEN))
-        fig.add_trace(go.Bar(name=str(compare_algorithm), x=all_metric_names, y=b_vals, marker_color=theme.BLUE))
+        fig.add_trace(go.Bar(name=algo_name, x=all_metric_names, y=a_vals, marker_color=theme.GREEN))
+        fig.add_trace(go.Bar(name=compare_name, x=all_metric_names, y=b_vals, marker_color=theme.BLUE))
         fig.update_layout(
             barmode="group",
             yaxis_title="Score",
@@ -168,16 +174,16 @@ def render():
             else:
                 # For error metrics lower is better; for everything else higher is better
                 lower_is_better = m in ("rmse", "mae", "mape")
-                winner = str(algorithm) if (a < b if lower_is_better else a > b) else str(compare_algorithm)
-            rows.append({"Metric": m.upper(), str(algorithm): f"{a:.4f}" if a else "—",
-                         str(compare_algorithm): f"{b:.4f}" if b else "—", "Winner": winner})
+                winner = algo_name if (a < b if lower_is_better else a > b) else compare_name
+            rows.append({"Metric": m.upper(), algo_name: f"{a:.4f}" if a else "—",
+                         compare_name: f"{b:.4f}" if b else "—", "Winner": winner})
         st.dataframe(pd.DataFrame(rows).set_index("Metric"), use_container_width=True)
         st.divider()
 
     # ── Metrics cards ─────────────────────────────────────────────────────────
     target = st.session_state.get("last_target", "target")
 
-    st.subheader(f"Performance Metrics — {algorithm}")
+    st.subheader(f"Performance Metrics — {algo_name}")
     cols = st.columns(len(metrics))
     for col, (name, value) in zip(cols, metrics.items()):
         col.metric(name.upper(), f"{value:.4f}")
@@ -515,6 +521,8 @@ def render():
 
         hist_df = pd.DataFrame(history)
         hist_df["run"] = [f"Run {i+1}" for i in range(n_runs)]
+        if "algorithm" in hist_df:
+            hist_df["algorithm"] = [theme.algo_info(a, problem_type)["name"] for a in hist_df["algorithm"]]
         numeric_cols = hist_df.select_dtypes("number").columns.tolist()
         relevant_cols = [c for c in numeric_cols if c in list(metrics.keys())]
 
@@ -545,7 +553,7 @@ def render():
 
         # Sheet 1 — Summary
         summary_rows = [
-            {"Field": "Algorithm",    "Value": str(algorithm)},
+            {"Field": "Algorithm",    "Value": algo_name},
             {"Field": "Problem Type", "Value": problem_type},
             {"Field": "Target Column","Value": target},
         ]
@@ -553,7 +561,7 @@ def render():
             summary_rows.append({"Field": k.upper(), "Value": round(v, 6)})
         if compare_metrics:
             for k, v in compare_metrics.items():
-                summary_rows.append({"Field": f"{compare_algorithm} — {k.upper()}", "Value": round(v, 6)})
+                summary_rows.append({"Field": f"{compare_name} — {k.upper()}", "Value": round(v, 6)})
         pd.DataFrame(summary_rows).to_excel(writer, sheet_name="Summary", index=False)
 
         # Sheet 2 — Feature Importances

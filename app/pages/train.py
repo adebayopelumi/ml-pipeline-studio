@@ -330,7 +330,7 @@ def _run_training(dataset_path, target_column, algorithm, manual_params, run_tun
                 tune=run_tune,
             )
             if compare_algorithm:
-                st.write(f"Training comparison model: {compare_algorithm}...")
+                st.write(f"Training comparison model: {theme.algo_info(compare_algorithm, problem_type)['name']}...")
                 _, _, compare_metrics, _, _ = train(
                     config=config,
                     dataset_path=dataset_path,
@@ -339,6 +339,9 @@ def _run_training(dataset_path, target_column, algorithm, manual_params, run_tun
                     params=None,
                     metrics=selected_metrics,
                     tune=False,
+                    # Keep the main model's saved files: Predict and the confusion
+                    # matrix on Results must come from the model the user chose.
+                    save_artifacts=False,
                 )
                 st.session_state["compare_metrics"]   = compare_metrics
                 st.session_state["compare_algorithm"] = compare_algorithm

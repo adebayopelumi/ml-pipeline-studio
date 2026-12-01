@@ -151,23 +151,36 @@ def render():
                     import plotly.graph_objects as go
                     import numpy as np
                     from src.explainability.shap_explainer import compute_shap_single
-                    shap_vals, shap_feats, expected = compute_shap_single(model, processed, preprocessor)
+
+                    # Which class to explain: the positive class for yes/no models,
+                    # the predicted class when there are more than two.
+                    class_index, explained = None, None
+                    classes = getattr(model, "classes_", None)
+                    if classes is not None and len(classes) > 1:
+                        class_index = 1 if len(classes) == 2 else prediction
+                        explained = label_encoder.inverse_transform([class_index])[0] \
+                            if label_encoder else classes[class_index]
+
+                    shap_vals, shap_feats, expected = compute_shap_single(
+                        model, processed, preprocessor, class_index=class_index
+                    )
 
                     # Keep top 15 by absolute contribution
                     order = np.argsort(np.abs(shap_vals))[::-1][:15]
                     vals  = shap_vals[order]
                     names = [shap_feats[i] for i in order]
-                    # Pair each feature with its input value for the label
-                    feat_vals = [list(input_data.values())[i] if i < len(input_data) else "" for i in order]
-                    labels = [f"{n} = {v}" for n, v in zip(names, feat_vals)]
+                    # Show the input value for raw numeric features; one-hot
+                    # features (e.g. "Contract_Month-to-month") already name it.
+                    labels = [f"{n} = {input_data[n]}" if n in input_data else n for n in names]
 
                     colors = [theme.NEGATIVE if v > 0 else theme.BLUE for v in vals]
 
                     st.divider()
                     st.subheader("Why this prediction?")
+                    target_txt = f"the chance of **{explained}**" if explained is not None else "the prediction"
                     st.caption(
-                        "Each bar shows how much that feature pushed the prediction above (red) "
-                        "or below (blue) the model's baseline. "
+                        f"Each bar shows how much that feature pushed {target_txt} up (red) "
+                        "or down (blue) from the model's baseline. "
                         f"Baseline: {expected:.4f}."
                     )
                     fig_w = go.Figure(go.Bar(

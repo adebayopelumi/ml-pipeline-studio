@@ -33,6 +33,7 @@ def train(
     params: dict = None,
     metrics: list = None,
     tune: bool = False,
+    save_artifacts: bool = True,
 ):
     """
     Train a model on any dataset.
@@ -45,6 +46,9 @@ def train(
         params:        Manual hyperparameters (e.g. {"max_depth": 5})
         metrics:       List of metric names (e.g. ["f1", "roc_auc"]) or None for auto
         tune:          If True, run Optuna tuning before training
+        save_artifacts: If False, the run is still logged to MLflow, but the saved
+                       model, preprocessor, metrics file and model registry are left
+                       untouched (used for side-by-side comparison runs)
     """
     if config is None:
         config = load_config()
@@ -102,7 +106,10 @@ def train(
         # Filter out None / NaN values — MLflow rejects them and can corrupt the run
         loggable = {k: v for k, v in eval_metrics.items() if v is not None and not math.isnan(v)}
         mlflow.log_metrics(loggable)
-        mlflow.sklearn.log_model(model, artifact_path="model", registered_model_name="ml_model")
+        mlflow.sklearn.log_model(
+            model, artifact_path="model",
+            registered_model_name="ml_model" if save_artifacts else None,
+        )
 
         print("\nEvaluation metrics:")
         for k, v in eval_metrics.items():
@@ -125,14 +132,16 @@ def train(
         if feature_importances:
             print("Top 5 features:", list(feature_importances.items())[:5])
 
-        save_metrics({**eval_metrics, **extra, "feature_importances": feature_importances})
-        MetricsTracker().log_metrics(eval_metrics, target_column=target, problem_type=problem_type)
+        if save_artifacts:
+            save_metrics({**eval_metrics, **extra, "feature_importances": feature_importances})
+            MetricsTracker().log_metrics(eval_metrics, target_column=target, problem_type=problem_type)
 
-    save_model(model, config["model"]["save_path"])
-    save_preprocessor(preprocessor)
-    if label_encoder is not None:
-        joblib.dump(label_encoder, "models/label_encoder.joblib")
-        print("Label encoder saved to models/label_encoder.joblib")
+    if save_artifacts:
+        save_model(model, config["model"]["save_path"])
+        save_preprocessor(preprocessor)
+        if label_encoder is not None:
+            joblib.dump(label_encoder, "models/label_encoder.joblib")
+            print("Label encoder saved to models/label_encoder.joblib")
 
     # Build eval_data for Results page charts (stored in session state by caller)
     import numpy as np
