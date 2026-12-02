@@ -360,8 +360,11 @@ def _run_training(dataset_path, target_column, algorithm, manual_params, run_tun
                 st.session_state.pop("compare_algorithm", None)
             status.update(label="Training complete", state="complete")
         except Exception as e:
-            status.update(label="Training failed", state="error")
-            st.error(str(e))
+            import traceback
+            traceback.print_exc()  # full details in the server log (Manage app → logs on Streamlit Cloud)
+            # Keep the box open so the reason is visible without clicking.
+            status.update(label="Training failed", state="error", expanded=True)
+            st.error(f"{type(e).__name__}: {e}")
             return
 
     from src.models.evaluate import get_feature_importances

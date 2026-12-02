@@ -1,7 +1,8 @@
 import numpy as np
 import shap
 
-shap.initjs()
+# No shap.initjs(): it's only for notebook plots, and newer shap versions refuse
+# to run it without IPython installed (as on Streamlit Cloud).
 
 _TREE_MODELS = {
     "XGBClassifier", "XGBRegressor",

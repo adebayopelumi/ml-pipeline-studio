@@ -130,11 +130,19 @@ def train(
         # Filter out None / NaN values — MLflow rejects them and can corrupt the run
         loggable = {k: v for k, v in eval_metrics.items() if v is not None and not math.isnan(v)}
         mlflow.log_metrics(loggable)
-        mlflow.sklearn.log_model(
-            model, artifact_path="model",
-            registered_model_name="ml_model" if save_artifacts else None,
-            pip_requirements=_pip_requirements(model),
-        )
+        try:
+            # cloudpickle explicitly: newer MLflow defaults to the "skops" format,
+            # which refuses XGBoost/LightGBM models as untrusted types.
+            mlflow.sklearn.log_model(
+                model, artifact_path="model",
+                registered_model_name="ml_model" if save_artifacts else None,
+                pip_requirements=_pip_requirements(model),
+                serialization_format="cloudpickle",
+            )
+        except Exception as e:
+            # The app keeps its own saved copy of the model, so a tracking hiccup
+            # must not fail the whole training run.
+            print(f"WARNING: could not log the model to MLflow: {e}")
 
         print("\nEvaluation metrics:")
         for k, v in eval_metrics.items():
