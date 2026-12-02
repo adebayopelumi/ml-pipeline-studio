@@ -18,6 +18,7 @@ def tune(
     target_column: str = None,
     algorithm: str = "auto",
     metrics: list = None,
+    progress=None,
 ):
     """
     Auto-tune hyperparameters using Optuna for any algorithm and dataset.
@@ -28,6 +29,7 @@ def tune(
         target_column: Target column name (overrides config)
         algorithm:     Algorithm name or 'auto'
         metrics:       Metric to optimise (first in list is used). None = auto.
+        progress:      Optional callback(done, total) called after each trial
     """
     if config is None:
         config = load_config()
@@ -66,8 +68,10 @@ def tune(
         result = compute_metrics(model, X_test, y_test, problem_type, [opt_metric])
         return result[opt_metric]
 
+    n_trials = config["tuning"]["n_trials"]
+    callbacks = [lambda study, trial: progress(trial.number + 1, n_trials)] if progress else None
     study = optuna.create_study(direction=direction)
-    study.optimize(objective, n_trials=config["tuning"]["n_trials"])
+    study.optimize(objective, n_trials=n_trials, callbacks=callbacks)
 
     best_params = study.best_params
     best_value  = study.best_value

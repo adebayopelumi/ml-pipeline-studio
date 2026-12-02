@@ -319,6 +319,15 @@ def _run_training(dataset_path, target_column, algorithm, manual_params, run_tun
 
     with st.status("Training in progress...", expanded=True) as status:
         st.write("Loading and validating dataset...")
+
+        # Show tuning progress so a long Optuna search doesn't look stuck.
+        progress = None
+        if run_tune:
+            bar = st.progress(0.0, text=f"Tuning hyperparameters with Optuna: 0 of {n_trials} trials")
+
+            def progress(done, total):
+                bar.progress(done / total, text=f"Tuning hyperparameters with Optuna: {done} of {total} trials")
+
         try:
             model, preprocessor, metrics, problem_type, eval_data = train(
                 config=config,
@@ -328,6 +337,7 @@ def _run_training(dataset_path, target_column, algorithm, manual_params, run_tun
                 params=manual_params if manual_params else None,
                 metrics=selected_metrics,
                 tune=run_tune,
+                progress=progress,
             )
             if compare_algorithm:
                 st.write(f"Training comparison model: {theme.algo_info(compare_algorithm, problem_type)['name']}...")

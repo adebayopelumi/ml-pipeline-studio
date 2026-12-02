@@ -25,6 +25,27 @@ def load_model(path: str):
     return joblib.load(path)
 
 
+def _pip_requirements(model) -> list:
+    """
+    Pinned packages needed to load `model`. Passing these to MLflow stops it from
+    starting a second Python process to infer them, which is slow and memory-hungry
+    on small cloud machines.
+    """
+    import importlib.metadata as md
+
+    packages = ["scikit-learn", "cloudpickle", "numpy", "pandas", "scipy"]
+    library = type(model).__module__.split(".")[0]
+    if library in ("xgboost", "lightgbm"):
+        packages.append(library)
+    reqs = []
+    for name in packages:
+        try:
+            reqs.append(f"{name}=={md.version(name)}")
+        except md.PackageNotFoundError:
+            pass
+    return reqs
+
+
 def train(
     config: dict = None,
     dataset_path: str = None,
@@ -34,6 +55,7 @@ def train(
     metrics: list = None,
     tune: bool = False,
     save_artifacts: bool = True,
+    progress=None,
 ):
     """
     Train a model on any dataset.
@@ -49,6 +71,7 @@ def train(
         save_artifacts: If False, the run is still logged to MLflow, but the saved
                        model, preprocessor, metrics file and model registry are left
                        untouched (used for side-by-side comparison runs)
+        progress:      Optional callback(done, total) called after each tuning trial
     """
     if config is None:
         config = load_config()
@@ -77,6 +100,7 @@ def train(
             target_column=target,
             algorithm=algorithm,
             metrics=metrics,
+            progress=progress,
         )
         params = best_params
 
@@ -109,6 +133,7 @@ def train(
         mlflow.sklearn.log_model(
             model, artifact_path="model",
             registered_model_name="ml_model" if save_artifacts else None,
+            pip_requirements=_pip_requirements(model),
         )
 
         print("\nEvaluation metrics:")

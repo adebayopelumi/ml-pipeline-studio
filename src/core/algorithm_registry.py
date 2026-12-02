@@ -9,6 +9,13 @@ from sklearn.linear_model import Lasso, LinearRegression, LogisticRegression, Ri
 from sklearn.svm import SVC, SVR
 from xgboost import XGBClassifier, XGBRegressor
 
+# XGBoost and LightGBM run single-threaded. On typical CSV-sized data their
+# default (one thread per core) spends most of its time coordinating threads:
+# on a 7k-row dataset LightGBM took 7.7s with default threads vs 0.5s with one,
+# and on small shared cloud CPUs (e.g. Streamlit Cloud) the overhead makes
+# Optuna tuning crawl.
+BOOSTING_N_JOBS = 1
+
 # Each algorithm entry defines:
 #   model_class      : the sklearn-compatible class
 #   problem_type     : "classification", "regression", or "both"
@@ -76,7 +83,7 @@ ALGORITHM_REGISTRY = {
     "xgboost_classifier": {
         "model_class": XGBClassifier,
         "problem_type": "classification",
-        "default_params": {"n_estimators": 100, "random_state": 42, "eval_metric": "logloss", "verbosity": 0},
+        "default_params": {"n_estimators": 100, "random_state": 42, "eval_metric": "logloss", "verbosity": 0, "n_jobs": BOOSTING_N_JOBS},
         "hyperparameters": {
             "n_estimators":  {"type": "int",   "min": 50,    "max": 500,  "default": 100,  "description": "Number of boosting rounds"},
             "max_depth":     {"type": "int",   "min": 2,     "max": 12,   "default": 6,    "description": "Max depth of each tree"},
@@ -96,7 +103,7 @@ ALGORITHM_REGISTRY = {
     "lgbm_classifier": {
         "model_class": LGBMClassifier,
         "problem_type": "classification",
-        "default_params": {"n_estimators": 100, "random_state": 42, "verbosity": -1},
+        "default_params": {"n_estimators": 100, "random_state": 42, "verbosity": -1, "n_jobs": BOOSTING_N_JOBS},
         "hyperparameters": {
             "n_estimators":  {"type": "int",   "min": 50,    "max": 500,  "default": 100,  "description": "Number of boosting rounds"},
             "max_depth":     {"type": "int",   "min": 2,     "max": 15,   "default": -1,   "description": "Max depth (-1 = unlimited)"},
@@ -203,7 +210,7 @@ ALGORITHM_REGISTRY = {
     "xgboost_regressor": {
         "model_class": XGBRegressor,
         "problem_type": "regression",
-        "default_params": {"n_estimators": 100, "random_state": 42, "verbosity": 0},
+        "default_params": {"n_estimators": 100, "random_state": 42, "verbosity": 0, "n_jobs": BOOSTING_N_JOBS},
         "hyperparameters": {
             "n_estimators":  {"type": "int",   "min": 50,    "max": 500, "default": 100, "description": "Number of boosting rounds"},
             "max_depth":     {"type": "int",   "min": 2,     "max": 12,  "default": 6,   "description": "Max depth of each tree"},
@@ -221,7 +228,7 @@ ALGORITHM_REGISTRY = {
     "lgbm_regressor": {
         "model_class": LGBMRegressor,
         "problem_type": "regression",
-        "default_params": {"n_estimators": 100, "random_state": 42, "verbosity": -1},
+        "default_params": {"n_estimators": 100, "random_state": 42, "verbosity": -1, "n_jobs": BOOSTING_N_JOBS},
         "hyperparameters": {
             "n_estimators":  {"type": "int",   "min": 50,    "max": 500, "default": 100, "description": "Number of boosting rounds"},
             "max_depth":     {"type": "int",   "min": 2,     "max": 15,  "default": -1,  "description": "Max depth (-1 = unlimited)"},
