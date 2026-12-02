@@ -1,6 +1,14 @@
 import sys
 import os
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, _PROJECT_ROOT)
+
+# Streamlit only hot-reloads changed modules inside app/ or on PYTHONPATH. Listing
+# the project root makes it reload src/ too, so after a deploy (e.g. on Streamlit
+# Cloud) new pages never run against old pipeline code still held in memory.
+_pythonpath = os.environ.get("PYTHONPATH", "")
+if _PROJECT_ROOT not in _pythonpath.split(os.pathsep):
+    os.environ["PYTHONPATH"] = os.pathsep.join(p for p in (_PROJECT_ROOT, _pythonpath) if p)
 
 import time
 from pathlib import Path
